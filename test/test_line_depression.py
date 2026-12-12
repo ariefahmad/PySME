@@ -103,3 +103,11 @@ def test_invalid_disc_weights(weights):
     result = api.LineDepressionResult(np.ones((1, 2, 6, 3)), np.ones((1, 2, 9)))
     with pytest.raises(ValueError):
         result.disc_flux(weights)
+
+
+def test_status_messages_name_the_cause():
+    for code in (1, 2, 10, 11, 12, 13, 90):
+        message = str(api._native_error(code))
+        assert f"status {code}:" in message and "unknown" not in message
+    assert "RHOX" in str(api._native_error(13))
+    assert "unknown status" in str(api._native_error(99))

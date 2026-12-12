@@ -11,6 +11,24 @@ CHANNELS = ("line_driving", "source_plus_numerical", "continuum_emission",
             "full_emission", "source_correction", "numerical_correction")
 PTR = np.ctypeslib.ndpointer(dtype=np.float64, flags="C_CONTIGUOUS")
 
+# Integer status codes of the native functions (see sme_synth_faster.h in SMElib)
+STATUS_MESSAGES = {
+    1: "invalid argument (null pointer, too few nodes, or quadrature outside 4-128)",
+    2: "invalid values (non-finite, non-positive extinction or non-increasing grid)",
+    10: ("the native state is not prepared: run a transfer synthesis on the current "
+         "model and line list first, and use a layer count equal to the model's"),
+    11: "invalid ray: mu must satisfy 0 < mu <= 1",
+    12: "internal shell-mapping error",
+    13: ("unsupported geometry or depth scale: only spherical models with the RHOX "
+         "depth scale are supported"),
+    90: "a C++ exception was caught inside the native library",
+}
+
+
+def _native_error(status):
+    text = STATUS_MESSAGES.get(status, "unknown status")
+    return RuntimeError(f"Native physical CFLD status {status}: {text}")
+
 
 def _vector(values, name):
     a = np.ascontiguousarray(values, dtype=np.float64)
@@ -99,7 +117,7 @@ class NativeLineDepression:
         channels, meta = np.zeros((6, n-1)), np.zeros(7)
         rc = self.path(n, *arrays, int(bool(tangent)), _quadrature(quadrature), channels, meta)
         if rc:
-            raise RuntimeError(f"Native physical CFLD status {rc}")
+            raise _native_error(rc)
         return LineDepressionResult(channels, meta)
 
     def spherical_state(self, wave, mu, layers, quadrature=24):
@@ -113,5 +131,5 @@ class NativeLineDepression:
         meta = np.zeros((len(wave), len(mu), 9))
         rc = self.state(len(wave), wave, len(mu), mu, layers, _quadrature(quadrature), channels, meta)
         if rc:
-            raise RuntimeError(f"Native physical CFLD status {rc}; check prepared spherical state, ray limit and dimensions")
+            raise _native_error(rc)
         return LineDepressionResult(channels, meta)

@@ -170,7 +170,11 @@ continuum scattering, no default is decided.
 ### Added
 - Experimental `contribution_function(sme, kind="intensity" | "line_depression")`
   prepares a locked native session and returns depth-resolved contributions;
-  the legacy `GetContributionfunction` remains unchanged.
+  the legacy `GetContributionfunction` remains unchanged. Spherical results
+  also give the disc-integrated flux form (`flux_contributions`,
+  `flux_boundary`, using the ray weights of PySME's own flux integration) and
+  `flux_per_dex` per dex of the model's reference optical depth. The ray
+  weights are available as `Synthesizer.mu_area_weights`.
 
 ### Fixed
 - Native CFLD tests discover the linked library automatically; no-line checks

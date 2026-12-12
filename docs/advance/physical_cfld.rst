@@ -1,8 +1,14 @@
 Experimental physical line-depression contribution functions
 ==========================================================
 
-This optional diagnostic requires the accompanying SMElib physical-CFLD branch.
-Ordinary spectrum calculation does not activate it. The API is provisional.
+This optional diagnostic requires an SMElib that provides the physical-CFLD
+functions. Ordinary spectrum calculation does not activate it. The API is
+provisional.
+
+The entry point is ``pysme.contribution_function.contribution_function(sme,
+kind=...)``; see `Experimental common entry point`_ below. The ``SME_DLL`` method
+and ``NativeLineDepression`` described in the lower-level sections are building
+blocks and may change without notice.
 It currently supports prepared spherical atmospheres. Plane-parallel analytical
 validation uses prescribed ray fields; a general plane-parallel stellar interface
 is not implemented.
@@ -111,8 +117,10 @@ it describes contributions to emergent full-opacity radiation and, with
 ``long_continuum=True``, continuum radiation. The new
 ``GetLineDepressionContributionfunction(wave, mu, layers, ...)`` describes
 contributions to absolute continuum-minus-full line depression. Notice the
-different argument order. The high-level ``contribution_function`` option still
-selects the existing emission diagnostic; the new API must be requested explicitly.
+different argument order. The high-level ``contribution_function(sme, kind=...)``
+calls the new native functions for spherical atmospheres, for both
+``kind="line_depression"`` and ``kind="intensity"``. For plane-parallel
+atmospheres ``kind="intensity"`` still calls the existing ``GetContributionfunction``.
 
 Use the emission CF to investigate escaping radiation, and the line-depression
 CF to investigate absorption weighting relative to the model continuum. An
