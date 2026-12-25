@@ -3,13 +3,11 @@
 No atmospheric model, EOS or transfer is started on import. Native state calls
 must run under SME_DLL's process lock after the ordinary transfer preparation.
 """
-import ctypes
 import operator
 import numpy as np
 
 CHANNELS = ("line_driving", "source_plus_numerical", "continuum_emission",
             "full_emission", "source_correction", "numerical_correction")
-PTR = np.ctypeslib.ndpointer(dtype=np.float64, flags="C_CONTIGUOUS")
 
 # Integer status codes of the native functions (see sme_synth_faster.h in SMElib)
 STATUS_MESSAGES = {
@@ -87,23 +85,11 @@ class LineDepressionResult:
                 np.pi*np.einsum("r,wr->w", w, self.boundary))
 
 
-class NativeLineDepression:
-    """Bind diagnostic symbols from a library or the loaded Python extension.
+class _NativeLineDepression:
+    """Private adapter for the extension holding the current SMElib state."""
 
-    Prefer SME_DLL.GetLineDepressionContributionfunction for atmospheric state:
-    it resolves symbols through the already loaded extension, avoiding a second
-    SMElib state. Direct binding is useful for prescribed-opacity benchmarks.
-    """
-    def __init__(self, library):
-        self.library = ctypes.CDLL(str(library))
-        try:
-            self.path = self.library.SMEPhysicalCFLDPath
-            self.state = self.library.SMEPhysicalCFLD
-        except AttributeError as exc:
-            raise RuntimeError("Loaded SMElib lacks the optional physical CFLD extension") from exc
-        self.path.argtypes = [ctypes.c_int] + [PTR]*6 + [ctypes.c_int, ctypes.c_int, PTR, PTR]
-        self.state.argtypes = [ctypes.c_int, PTR, ctypes.c_int, PTR, ctypes.c_int, ctypes.c_int, PTR, PTR]
-        self.path.restype = self.state.restype = ctypes.c_int
+    def __init__(self, module):
+        self._module = module
 
     def prescribed_path(self, mass, continuum_opacity, full_opacity,
                         continuum_source, full_source, planck, tangent=False, quadrature=24):
@@ -114,8 +100,8 @@ class NativeLineDepression:
             raise ValueError("At least three increasing path nodes and equal field lengths required")
         if np.any(arrays[1] <= 0) or np.any(arrays[2] <= 0):
             raise ValueError("Extinctions must be positive")
-        channels, meta = np.zeros((6, n-1)), np.zeros(7)
-        rc = self.path(n, *arrays, int(bool(tangent)), _quadrature(quadrature), channels, meta)
+        rc, channels, meta = self._module._SMEPhysicalCFLDPath(
+            *arrays, int(bool(tangent)), _quadrature(quadrature))
         if rc:
             raise _native_error(rc)
         return LineDepressionResult(channels, meta)
@@ -127,9 +113,8 @@ class NativeLineDepression:
             raise ValueError("Positive increasing wavelengths and at least three layers required")
         if np.any(mu <= 0) or np.any(mu > 1):
             raise ValueError("Ray mu must satisfy 0 < mu <= 1")
-        channels = np.zeros((len(wave), len(mu), 6, layers-1))
-        meta = np.zeros((len(wave), len(mu), 9))
-        rc = self.state(len(wave), wave, len(mu), mu, layers, _quadrature(quadrature), channels, meta)
+        rc, channels, meta = self._module._SMEPhysicalCFLD(
+            wave, mu, layers, _quadrature(quadrature))
         if rc:
             raise _native_error(rc)
         return LineDepressionResult(channels, meta)

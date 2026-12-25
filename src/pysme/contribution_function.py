@@ -77,7 +77,7 @@ def contribution_function(sme, kind="intensity", *, quadrature=24):
                           intensity=np.asarray(work.sint[segment]).T.copy(),
                           continuum_intensity=np.asarray(work.cint[segment]).T.copy())
             if spherical:
-                native = dll.GetLineDepressionContributionfunction(
+                native = dll._GetLineDepressionContributionfunction(
                     wave, work.mu, len(edges), quadrature=quadrature)
                 result.update(depth=(edges[:-1]+edges[1:])/2,
                               depth_edges=edges, representation="shell_integrals")

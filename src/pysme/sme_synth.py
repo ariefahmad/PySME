@@ -196,7 +196,7 @@ class SME_DLL:
         """str: (Expected) Location of the library file"""
         return self.libfile or CURRENT_LIB or get_full_libfile()
 
-    def GetLineDepressionContributionfunction(self, wave, mu, layers, quadrature=24):
+    def _GetLineDepressionContributionfunction(self, wave, mu, layers, quadrature=24):
         """Experimental complete physical CFLD of the prepared spherical state.
 
         Call within ``smelib_session`` covering model/EOS/opacity preparation
@@ -206,10 +206,10 @@ class SME_DLL:
         the current native state before this call. This method does not run
         synthesis itself; the public ``contribution_function`` prepares it.
         """
-        from .line_depression import NativeLineDepression
+        from .line_depression import _NativeLineDepression
         with smelib_session():
             module = ensure_smelib_ready(self.libfile)
-            return NativeLineDepression(module.__file__).spherical_state(
+            return _NativeLineDepression(module).spherical_state(
                 wave, mu, layers, quadrature=quadrature)
 
     def check_data_files_exist(self):

@@ -1,17 +1,25 @@
-"""Prescribed-field CFLD tests; use the linked library or CFLD_LIBRARY override."""
-import importlib.util
-import os
+"""Prescribed-field CFLD tests with the linked SMElib."""
 import subprocess
 import sys
-from pathlib import Path
 import numpy as np
 import pytest
 
-spec=importlib.util.spec_from_file_location('cfld_api',Path(__file__).resolve().parents[1]/'src/pysme/line_depression.py')
-api=importlib.util.module_from_spec(spec);spec.loader.exec_module(api)
+from pysme import line_depression as api
+
+
 @pytest.fixture
-def native(cfld_library):
-    return api.NativeLineDepression(cfld_library)
+def native(linked_cfld):
+    return api._NativeLineDepression(linked_cfld)
+
+
+def test_binding_rejects_invalid_buffers(linked_cfld):
+    x = np.ones(6)
+    for bad in (x[:-1], x.astype(np.float32), x[::-1], x.reshape(2, 3)):
+        with pytest.raises(ValueError):
+            linked_cfld._SMEPhysicalCFLDPath(x, x, x, x, x, bad, 0, 24)
+    with pytest.raises(ValueError):
+        linked_cfld._SMEPhysicalCFLD(x, x, 1, 24)
+
 
 @pytest.mark.parametrize('tangent',[False,True])
 def test_closure(native,tangent):
@@ -41,10 +49,9 @@ def test_bad_opacity(native,bad):
 def test_unprepared_state(native):
     # Other integration tests may already have populated process-global SMElib.
     code = """
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location('cfld_api', sys.argv[1])
-api = importlib.util.module_from_spec(spec); spec.loader.exec_module(api)
-native = api.NativeLineDepression(sys.argv[2])
+from pysme import line_depression as api
+from pysme.sme_synth import ensure_smelib_ready
+native = api._NativeLineDepression(ensure_smelib_ready())
 try:
     native.spherical_state([5000.], [1.], 56)
 except RuntimeError as exc:
@@ -52,8 +59,7 @@ except RuntimeError as exc:
 else:
     raise AssertionError('Unprepared state accepted')
 """
-    subprocess.run([sys.executable, '-c', code, api.__file__,
-                    native.library._name], check=True)
+    subprocess.run([sys.executable, '-c', code], check=True)
 
 
 def test_global_weights_not_chunk_normalised():

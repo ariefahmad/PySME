@@ -6,9 +6,7 @@ functions. Ordinary spectrum calculation does not activate it. The API is
 provisional.
 
 The entry point is ``pysme.contribution_function.contribution_function(sme,
-kind=...)``; see `Experimental common entry point`_ below. The ``SME_DLL`` method
-and ``NativeLineDepression`` described in the lower-level sections are building
-blocks and may change without notice.
+kind=...)``. See `Experimental common entry point`_ below.
 It currently supports prepared spherical atmospheres. Plane-parallel analytical
 validation uses prescribed ray fields; a general plane-parallel stellar interface
 is not implemented.
@@ -29,9 +27,7 @@ library, run from the PySME checkout::
 
     python examples/line_depression.py
 
-The example uses PySME's linked native library by default. To select an
-isolated diagnostic build, pass ``--library /absolute/path/to/libsme_cfld.so``
-or set ``CFLD_LIBRARY``. A native library without the experimental CFLD symbols
+The example uses the SMElib linked to PySME. A library without the CFLD symbols
 raises a clear error. Add ``--output demo_cfld.npz`` to save the
 six channels, boundary metadata, complete interval contributions and reference-
 optical-depth density. Existing output files are refused. Expected output is
@@ -52,31 +48,10 @@ Use the modified PySME code and a Python bridge linked to the companion
 diagnostic-enabled SMElib. An unmodified installed library does not provide
 these symbols. Do not replace a working installation to test this prototype.
 
-The following is an API fragment, not a complete stellar setup. ``dll`` must
-be the same verified instance used to prepare the atmosphere, abundances,
-line list, EOS and opacities. Keep continuum normalisation, broadening and
-RV fitting disabled when testing absolute native closure.
-
-Within a ``smelib_session`` encompassing ordinary model/EOS/opacity preparation,
-call the same ``SME_DLL`` instance::
-
-    result = dll.GetLineDepressionContributionfunction(wave, mu, layers)
-    intensity_bins = result.total
-    boundary = result.boundary
-    flux_bins, flux_boundary = result.disc_flux(global_area_weights)
-    cfld_ross = flux_bins / abs(np.diff(logtauRoss))
-
-Here ``np`` is NumPy. The required closure is ``flux_bins.sum(axis=-1) +
-flux_boundary == continuum_flux - full_flux`` within the declared numerical
-tolerance, using matching absolute, unbroadened native fluxes.
-
-``wave`` uses the same wavelength convention as the native prepared state;
-``mu`` contains native spherical rays, not a plane-parallel Jacobian. ``layers``
-must equal the current native atmospheric node count. No model, EOS, continuum
-or line-opacity preparation is performed by this method. Unsupported libraries
-raise an explicit error. The method binds symbols through the already loaded
-Python extension to share its linked SMElib state. Platform portability of this
-binding must be reviewed; only Linux has been tested.
+Call the public function with a configured SME structure. It prepares
+the native state and uses the same linked extension for the diagnostic.
+For absolute closure checks, compare unbroadened continuum and full fluxes
+with matching ray weights and account for the boundary term separately.
 
 The diagnostic evaluates opacity/source fields and repeats native formal
 transfer with tracing enabled; it is not an accessor for previously cached
@@ -112,12 +87,8 @@ integrated depression does not establish angular/depth convergence.
 Compared with the existing emission contribution function
 --------------------------------------------------------
 
-``GetContributionfunction(mu, wave, ...)`` is the existing emission diagnostic:
-it describes contributions to emergent full-opacity radiation and, with
-``long_continuum=True``, continuum radiation. The new
-``GetLineDepressionContributionfunction(wave, mu, layers, ...)`` describes
-contributions to absolute continuum-minus-full line depression. Notice the
-different argument order. The high-level ``contribution_function(sme, kind=...)``
+Intensity describes emergent radiation. Line depression describes the
+absolute continuum-minus-full difference. The public function
 calls the new native functions for spherical atmospheres, for both
 ``kind="line_depression"`` and ``kind="intensity"``. For plane-parallel
 atmospheres ``kind="intensity"`` still calls the existing ``GetContributionfunction``.
@@ -140,7 +111,7 @@ of universal physical or numerical convergence validation.
 Portable prescribed-opacity tests
 ---------------------------------
 
-Set CFLD_LIBRARY to an isolated compiled diagnostic library and run::
+With the companion library linked to the extension, run::
 
     python -m pytest -q test/test_line_depression.py
 
@@ -160,10 +131,7 @@ validation history is supplied with the PR rather than maintained in this page.
 The test lives in the existing ``test/`` directory and is discovered by the
 repository's pytest configuration. The standard command loads the shared
 ``test/conftest.py`` and therefore requires PySME's normal test dependencies.
-For a minimal prescribed-field check that bypasses those unrelated fixtures,
-use ``python -m pytest --noconftest -q test/test_line_depression.py`` with
-``CFLD_LIBRARY`` set as above. This restricted run does not validate integration
-with the shared test fixtures.
+Set ``CFLD_REQUIRED=1`` to fail if the linked library lacks CFLD support.
 
 Experimental common entry point
 -------------------------------

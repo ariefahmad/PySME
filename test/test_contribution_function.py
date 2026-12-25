@@ -9,10 +9,10 @@ def check_spherical_workflow(sme, monkeypatch):
     """Shared assertions for the CI fixture and external frozen-model regression."""
     method_before = sme.atmo.method
     called=[]
-    original=SME_DLL.GetLineDepressionContributionfunction
+    original=SME_DLL._GetLineDepressionContributionfunction
     def capture(self,*args,**kwargs):
         result=original(self,*args,**kwargs); called.append(result);return result
-    monkeypatch.setattr(SME_DLL,'GetLineDepressionContributionfunction',capture)
+    monkeypatch.setattr(SME_DLL,'_GetLineDepressionContributionfunction',capture)
     result=contribution_function(sme,kind='line_depression')[0]
     assert called
     np.testing.assert_allclose(result['contributions'],result['L']+result['Q']+result['N'])
